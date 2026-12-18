@@ -662,3 +662,17 @@ dialog [role="alert"] {
 .card .photo img {
   margin-top: -21.4%;
 }
+.mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fcece1;
+  color: #66270f;
+  font-size: 13px;
+  padding: 0 16px;
+}
+.mode a {
+  padding: 11px 0;
+  font-weight: 700;
+  color: #9c280b;
+}

@@ -68,7 +68,33 @@ function Logo() {
     </span>
   );
 }
+const android = import.meta.env.MODE === "android";
+const offlineDemo =
+  android && new URLSearchParams(location.search).has("offline");
 async function api(path, body) {
+  if (offlineDemo) return (await import("./demo")).demo(path, body);
+  if (android) {
+    const response = await fetch(
+      "https://tmhuesccclltoygaqlbf.supabase.co/functions/v1/biterush",
+      {
+        method: "POST",
+        credentials: "omit",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Bite-Session": sessionStorage.getItem("bite-session") || "",
+        },
+        body: JSON.stringify({ action: path, p: body || {} }),
+        signal: AbortSignal.timeout(20000),
+      },
+    );
+    const result = await response.json();
+    if (!response.ok || result.error)
+      throw Error(result.error || "Please retry.");
+    if (result.token) sessionStorage.setItem("bite-session", result.token);
+    if (path === "logout") sessionStorage.removeItem("bite-session");
+    return result;
+  }
   const r = await fetch(
     "/api/" + path,
     body
@@ -102,12 +128,18 @@ function Modal({ children, close }) {
 }
 const stored = (key, initial) => {
   const [v, set] = use(
-    () => JSON.parse(localStorage.getItem(key) ?? "null") ?? initial,
+    () =>
+      JSON.parse(
+        localStorage.getItem(offlineDemo ? "demo-" + key : key) ?? "null",
+      ) ?? initial,
   );
   return [
     v,
     (x) => {
-      localStorage.setItem(key, JSON.stringify(x));
+      localStorage.setItem(
+        offlineDemo ? "demo-" + key : key,
+        JSON.stringify(x),
+      );
       set(x);
     },
   ];
@@ -173,11 +205,36 @@ function App() {
       lock(false);
     }
   }
+  useEffect(() => {
+    if (!android) return;
+    window.biteBack = () => {
+      if (panel) {
+        pop("");
+        return true;
+      }
+      if (screen !== "home") {
+        go("home");
+        window.scrollTo(0, 0);
+        return true;
+      }
+      if (query || cat || filter) {
+        search("");
+        choose("");
+        refine("");
+        return true;
+      }
+      return false;
+    };
+    return () => {
+      delete window.biteBack;
+    };
+  }, [panel, screen, query, cat, filter]);
   if (!data)
     return (
       <main>
         <Logo />
         <p>{notice || "Finding restaurants…"}</p>
+        {android && !offlineDemo && <a href="/?offline">Open offline demo</a>}
       </main>
     );
   const { user, shops, menu, orders, reviews } = data,
@@ -550,31 +607,46 @@ function App() {
                   );
                 }}
               >
-                <label>
-                  Delivery address · {area}
-                  <input
-                    name="address"
-                    placeholder="Flat, building and street"
-                    required
-                    maxLength="180"
-                  />
-                </label>
-                <label>
-                  Mobile number
-                  <input type="tel" name="phone" pattern="[0-9]{10}" required />
-                </label>
-                <label>
-                  Payment
-                  <select name="payment">
-                    <option>Cash on delivery</option>
-                    <option>Test payment</option>
-                  </select>
-                </label>
-                <small>
-                  Test payments simulate success without charging you.
-                </small>
+                {offlineDemo ? (
+                  <p>
+                    Demo delivery in {area}. No payment or delivery will take
+                    place.
+                  </p>
+                ) : (
+                  <>
+                    <label>
+                      Delivery address · {area}
+                      <input
+                        name="address"
+                        placeholder="Flat, building and street"
+                        required
+                        maxLength="180"
+                      />
+                    </label>
+                    <label>
+                      Mobile number
+                      <input
+                        type="tel"
+                        name="phone"
+                        pattern="[0-9]{10}"
+                        required
+                      />
+                    </label>
+                    <label>
+                      Payment
+                      <select name="payment">
+                        <option>Cash on delivery</option>
+                        <option>Test payment</option>
+                      </select>
+                    </label>
+                    <small>
+                      Test payments simulate success without charging you.
+                    </small>
+                  </>
+                )}
                 <button disabled={busy} className="primary">
-                  Place order · {rupees(total)}
+                  {offlineDemo ? "Simulate order" : "Place order"} ·{" "}
+                  {rupees(total)}
                 </button>
               </form>
             ) : (
@@ -590,6 +662,14 @@ function App() {
   return (
     <>
       <header>
+        {android && (
+          <div className="mode">
+            <strong>{offlineDemo ? "Offline demo" : "Online demo"}</strong>
+            <a href={offlineDemo ? "/" : "/?offline"}>
+              {offlineDemo ? "Go online" : "Offline demo"}
+            </a>
+          </div>
+        )}
         <div className="bar">
           <button
             onClick={() => {
@@ -641,10 +721,12 @@ function App() {
               </button>
             </>
           )}
-          <button onClick={() => pop(user ? "account" : "login")}>
-            <UserRound />
-            {user ? user.name : "Sign in"}
-          </button>
+          {!offlineDemo && (
+            <button onClick={() => pop(user ? "account" : "login")}>
+              <UserRound />
+              {user ? user.name : "Sign in"}
+            </button>
+          )}
         </div>
       </header>
       <main>
@@ -655,6 +737,11 @@ function App() {
         ) : screen === "orders" && user ? (
           <>
             <h2>My orders</h2>
+            {offlineDemo && (
+              <p>
+                Simulated delivery takes one minute. Orders stay on this phone.
+              </p>
+            )}
             <Orders {...{ data, send, busy, message }} />
           </>
         ) : (
@@ -664,9 +751,13 @@ function App() {
       <footer>
         <Logo />
         <p>Bhubaneswar · Local demo · Fictional restaurants</p>
-        <button onClick={() => pop(user ? "account" : "login")}>
-          {user ? "Account" : "Restaurant, delivery & admin login"}
-        </button>
+        {offlineDemo ? (
+          <a href="/">Go online for customer and staff login</a>
+        ) : (
+          <button onClick={() => pop(user ? "account" : "login")}>
+            {user ? "Account" : "Restaurant, delivery & admin login"}
+          </button>
+        )}
       </footer>
       {panel && (
         <Modal close={() => pop("")}>

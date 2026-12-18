@@ -5,18 +5,19 @@
   "scripts": {
     "build": "vite build",
     "start": "docker compose up",
-    "test": "npm run build && node tests/run.mjs"
+    "test": "npm run build && node tests/run.mjs",
+    "android": "node android/build.mjs"
   },
   "dependencies": {
-    "react": "^19",
-    "react-dom": "^19",
-    "lucide-react": "^0.555.0",
+    "@fontsource/archivo-black": "^5",
     "@fontsource/dm-sans": "^5",
-    "@fontsource/archivo-black": "^5"
+    "lucide-react": "^0.555.0",
+    "react": "^19",
+    "react-dom": "^19"
   },
   "devDependencies": {
-    "vite": "^7",
+    "playwright-core": "^1.56",
     "prettier": "^3",
-    "playwright-core": "^1.56"
+    "vite": "^7"
   }
 }

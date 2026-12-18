@@ -5,3 +5,9 @@ dist/
 .env*
 .local*
 *.log
+
+*.apk
+*.idsig
+*.p12
+*.jks
+supabase/.temp/
