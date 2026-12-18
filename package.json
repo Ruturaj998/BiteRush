@@ -1,0 +1,22 @@
+{
+  "name": "biterush",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "start": "docker compose up",
+    "test": "npm run build && node tests/run.mjs"
+  },
+  "dependencies": {
+    "react": "^19",
+    "react-dom": "^19",
+    "lucide-react": "^0.555.0",
+    "@fontsource/dm-sans": "^5",
+    "@fontsource/archivo-black": "^5"
+  },
+  "devDependencies": {
+    "vite": "^7",
+    "prettier": "^3",
+    "playwright-core": "^1.56"
+  }
+}

@@ -1,0 +1,14 @@
+services:
+  app:
+    image: rust:slim
+    working_dir: /work
+    volumes:
+      - .:/work
+      - cargo:/usr/local/cargo/registry
+      - build:/work/target
+    ports:
+      - "127.0.0.1:5184:5184"
+    command: cargo run
+volumes:
+  cargo:
+  build:
