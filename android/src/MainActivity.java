@@ -2,6 +2,10 @@ package in.biterush.mobile;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 
 import android.content.Intent;
 import android.content.ActivityNotFoundException;
@@ -33,6 +37,7 @@ public final class MainActivity extends Activity {
             });
         }
         web = new WebView(this);
+        web.addJavascriptInterface(new OrderAlerts(),"BiteAlerts");
         frame.addView(web);
         setContentView(frame);
         WebSettings settings = web.getSettings();
@@ -66,7 +71,7 @@ public final class MainActivity extends Activity {
                 Uri uri=request.getUrl();
                 if (same(uri,DEMO)) return !"/".equals(uri.getPath());
                 if (request.hasGesture() && "https".equals(uri.getScheme()) &&
-                    ("maps.google.com".equals(uri.getHost()) || "www.google.com".equals(uri.getHost()))) {
+                    ("maps.google.com".equals(uri.getHost()) || "www.google.com".equals(uri.getHost()) || "rzp.io".equals(uri.getHost()))) {
                     try {startActivity(new Intent(Intent.ACTION_VIEW,uri));}
                     catch (ActivityNotFoundException ex){Toast.makeText(MainActivity.this,"No maps app available",Toast.LENGTH_SHORT).show();}
                 }
@@ -93,8 +98,33 @@ public final class MainActivity extends Activity {
     private boolean hasLocation(){
         return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED;
     }
+    private void alerts(boolean enabled) {
+        getPreferences(MODE_PRIVATE).edit().putBoolean("alerts",enabled).apply();
+        Toast.makeText(this,enabled?"Order alerts on while connected":"Order alerts off",Toast.LENGTH_SHORT).show();
+    }
+    public final class OrderAlerts {
+        @JavascriptInterface public void toggle() {
+            runOnUiThread(()->{
+                if(getPreferences(MODE_PRIVATE).getBoolean("alerts",false)) alerts(false);
+                else if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},2);
+                else alerts(true);
+            });
+        }
+        @JavascriptInterface public void notifyOrder(int id,String status) {
+            if(!getPreferences(MODE_PRIVATE).getBoolean("alerts",false) || status==null || !status.matches("[A-Za-z ]{1,25}") || id<1)return;
+            NotificationManager manager=getSystemService(NotificationManager.class);
+            if(!manager.areNotificationsEnabled())return;
+            manager.createNotificationChannel(new NotificationChannel("orders","Order updates",NotificationManager.IMPORTANCE_DEFAULT));
+            Intent intent=new Intent(MainActivity.this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent tap=PendingIntent.getActivity(MainActivity.this,0,intent,PendingIntent.FLAG_IMMUTABLE);
+            manager.notify(id,new Notification.Builder(MainActivity.this,"orders").setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("BiteRush · Order #"+id).setContentText(status).setContentIntent(tap).setAutoCancel(true).build());
+        }
+    }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==2) alerts(results.length>0 && results[0]==PackageManager.PERMISSION_GRANTED);
         if(code==1 && pending!=null) {
             pending.invoke(requester,hasLocation(),false);
             pending=null;

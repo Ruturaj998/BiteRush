@@ -7,3 +7,5 @@ CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY,commission INTEGER);
 INSERT OR IGNORE INTO config VALUES(1,10);
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY,customer INTEGER REFERENCES users,shop INTEGER REFERENCES shops,rider INTEGER REFERENCES users,items TEXT,address TEXT,phone TEXT,subtotal INTEGER,discount INTEGER,fee INTEGER,commission INTEGER,payment TEXT,status TEXT,created INTEGER DEFAULT(unixepoch()),lat REAL,lng REAL,updated INTEGER,rating INTEGER,review TEXT,request_id TEXT,UNIQUE(customer,request_id));
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY,oid INTEGER REFERENCES orders,status TEXT,at INTEGER DEFAULT(unixepoch()));
+CREATE TABLE IF NOT EXISTS addresses(id INTEGER PRIMARY KEY,uid INTEGER REFERENCES users NOT NULL,label TEXT,area TEXT,street TEXT,phone TEXT,UNIQUE(uid,label));
+CREATE TABLE IF NOT EXISTS applications(uid INTEGER PRIMARY KEY REFERENCES users,kind TEXT,title TEXT,area TEXT,category TEXT,phone TEXT);

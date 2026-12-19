@@ -2,6 +2,36 @@
 
 Local multi-restaurant delivery demo for Bhubaneswar. React and Vite build the storefront. A Rust Axum service serves the production bundle and JSON API on one origin. SQLite stores the fictional catalogue, accounts, sessions, orders, ratings and status history. [Editable Figma flows](https://www.figma.com/design/pZp9SQsNKn1RvqkbKTsa7x/BiteRush).
 
+## [Download the Android demo](https://github.com/Ruturaj998/BiteRush/releases/latest)
+
+Browse nine fictional restaurants, place a simulated order and follow it from the kitchen to delivery. Use fictional contact details in the shared cloud demo. The offline demo requires no account.
+
+| Browse | Menu | Checkout |
+| --- | --- | --- |
+| ![Home](docs/screenshots/home.png) | ![Menu](docs/screenshots/menu.png) | ![Checkout](docs/screenshots/checkout.png) |
+
+Screenshots show the APK assets in mobile Chrome.
+
+### Partner and customer tools
+
+- Save up to ten labelled addresses under Account. Choose one at checkout or update it by reusing the label.
+- Create a fresh account without orders and choose Become a partner. An administrator reviews restaurant and rider requests under Applications. After approval, sign in again. New restaurants should add dishes under Menu.
+- Analytics groups delivered orders by order date in India and shows seven days of sales, average basket value and commission after discounts.
+- In Android Account, enable order notifications. Supabase Realtime signals changes while the app is connected. The app refreshes authorized orders before displaying alerts. Android may suspend the connection in the background. Closed-app push is not supported.
+- A rider can opt into GPS sharing after pickup. Track on Google Maps opens the latest location. Delivery clears the position.
+
+### Optional online integrations
+
+Configure secrets on the Supabase Edge Function only. The features are hidden until configured. Never put provider secrets in the APK or Git.
+
+| Service | Secrets | Behaviour |
+| --- | --- | --- |
+| Resend | RESEND_API_KEY, OTP_FROM | Use a verified sender and a real registered email for six-digit sign-in or reset codes. Ten-minute expiry and five guesses per code. Demo .test inboxes cannot receive mail. |
+| Google Maps Static | GOOGLE_MAPS_STATIC_KEY | Refresh an in-app map snapshot for the shared rider position. Restrict the key to the Maps Static API and set quotas before enabling. |
+| Razorpay Payment Links | RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET | Test keys only. Open the hosted payment link from Orders and tap Verify payment. The server checks the provider reference, currency and amount. Live charges, reconciliation and refunds are out of scope. |
+
+Apply all SQL migrations in timestamp order. On a fresh cloud project, provision an active restaurant user for each seeded shop in bite.users with a unique bcrypt hash, the restaurant role and its shop ID. Provision a separate admin through a trusted server process. The public migrations include no staff logins. Deploy the biterush function with gateway JWT verification disabled because it validates app sessions through the database. The Android client uses the configured project URL and a publishable Realtime key. The session-specific channel carries empty refresh events. Use this release for demos only.
+
 ## Start on Windows
 
 Install Node.js 22.12+ and start Docker Desktop in Linux container mode. From this folder in PowerShell run
@@ -54,9 +84,9 @@ Do not expose the seeded app publicly. The demo accounts share a generated passw
 
 BiteRush.apk is a locally signed Android WebView app. It targets API 35 and supports Android 8+ with an up-to-date Android System WebView (Chromium 105+). Transfer the APK to your phone and open it to install. The APK and local signing key are excluded from Git.
 
-Version 1.1 opens the online demo automatically over HTTPS. Install the signed APK over v1.0. No USB or PC connection is needed after installation. Sign in with a cloud account or create a new customer account. Cloud demo passwords are unique and saved only in the ignored .local-online.txt on the provisioning PC. Local SQLite credentials and data are separate. Use fictional contact details only. This is a portfolio demo with simulated payments.
+Version 1.2 opens the online demo automatically over HTTPS. Use the same signing key to upgrade previous installs. No USB or PC connection is needed after installation. Sign in with a cloud account or create a new customer account. Cloud demo passwords are unique and saved only in the ignored .local-online.txt on the provisioning PC. Local SQLite credentials and data are separate. Use fictional contact details only. This is a portfolio demo with simulated payments.
 
-The online APK uses the Supabase project BiteRush (Mumbai). The Edge Function handles requests to https://tmhuesccclltoygaqlbf.supabase.co/functions/v1/biterush and passes session tokens to the PostgreSQL function public.bite_api. Only the service role can execute this function. The database checks active users, hashed expiring session tokens and role permissions. No service credentials are bundled. Session storage lasts for the current WebView session, up to eight hours. SQL is under supabase/migrations and the Edge Function source is under supabase/functions. The gateway accepts guest requests for catalogue, registration and login. Staff are provisioned separately. Local Rust development continues to use SQLite.
+The online APK uses the Supabase project BiteRush (Mumbai). The Edge Function handles requests to https://tmhuesccclltoygaqlbf.supabase.co/functions/v1/biterush and passes session tokens to the PostgreSQL function public.bite_mobile and public.bite_api. Only the service role can execute this function. The database checks active users, hashed expiring session tokens and role permissions. No service credentials are bundled. Session storage lasts for the current WebView session, up to eight hours. SQL is under supabase/migrations and the Edge Function source is under supabase/functions. The gateway accepts guest requests for catalogue, registration and login. Staff are provisioned separately. Local Rust development continues to use SQLite.
 
 Choose **Offline demo** to try the packaged catalogue without internet. The last 30 simulated orders stay on the device and do not sync. Choose **Go online** to reconnect.
 

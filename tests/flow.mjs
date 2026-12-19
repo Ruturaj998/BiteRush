@@ -56,6 +56,38 @@ test("order, permissions, concurrent claims, tracking and review", async () => {
   await other("status", { id, next: "Preparing" }, 409);
   await c("commission", { value: 12 }, 403);
   await a("commission", { value: 10 });
+  await c("address", {
+    label: "Home",
+    street: "Test road",
+    area: "Patia",
+    phone: "0000000000",
+  });
+  const address = (await c()).addresses[0];
+  assert.equal(address.label, "Home");
+  assert.deepEqual((await other()).addresses, []);
+  await c("remove_address", { id: address.id });
+  assert.deepEqual((await c()).addresses, []);
+  const partner = await client();
+  const account = {
+    email: "partner@bite.test",
+    password: crypto.randomUUID(),
+    name: "Test partner",
+  };
+  await partner("register", account);
+  const applicant = (await partner()).user.id;
+  await partner("apply", {
+    kind: "restaurant",
+    title: "Test kitchen",
+    category: "Pizza",
+    area: "Patia",
+    phone: "0000000000",
+  });
+  assert.equal((await a()).applications[0].uid, applicant);
+  await partner("review_partner", { id: applicant, decision: "approve" }, 403);
+  await a("review_partner", { id: applicant, decision: "approve" });
+  assert.equal((await partner()).user, null);
+  await partner("login", account);
+  assert.equal((await partner()).user.role, "restaurant");
   await s("status", { id, next: "Preparing" });
   await s("status", { id, next: "Ready" });
   assert.equal((await r()).orders.find((o) => o.id === id).phone, null);
@@ -132,7 +164,7 @@ test("staff screens in separate mobile sessions", async () => {
   try {
     for (const [role, tabs] of [
       ["shop1", ["Menu"]],
-      ["admin", ["Users", "Restaurants"]],
+      ["admin", ["Users", "Restaurants", "Analytics", "Applications"]],
       ["rider", []],
     ]) {
       const page = await browser.newPage({

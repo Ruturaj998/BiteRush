@@ -206,12 +206,27 @@ async fn state(h: HeaderMap) -> Result<Json<V>> {
         "SELECT shop,rating,review FROM orders WHERE rating IS NOT NULL ORDER BY id DESC",
         [],
     )?;
+    let addresses = rows(
+        &c,
+        "SELECT id,label,area,street,phone FROM addresses WHERE uid=?",
+        params![u["id"]],
+    )?;
+    let applications = rows(
+        &c,
+        "SELECT * FROM applications WHERE uid=? OR ?",
+        params![u["id"], admin],
+    )?;
     Ok(Json(
-        json!({"user":u,"shops":shops,"menu":menu,"orders":visible,"accounts":accounts,"commission":commission,"reviews":reviews}),
+        json!({"user":u,"shops":shops,"menu":menu,"orders":visible,"accounts":accounts,"commission":commission,"reviews":reviews,"addresses":addresses,"applications":applications}),
     ))
 }
 
 fn checkout(c: &Connection, p: &V, uid: i64) -> Result<i64> {
+    require(
+        !c.prepare("SELECT 1 FROM applications WHERE uid=?")?
+            .exists([uid])?,
+        "Partner application pending.",
+    )?;
     let key = text(p, "key")?;
     if let Some(id) = c
         .query_row(
@@ -376,6 +391,94 @@ fn execute(action: String, h: HeaderMap, p: V) -> Result<Response> {
         let u = user(&c, &h)?;
         let uid = u["id"].as_i64().ok_or(Error(401, "Sign in to continue."))?;
         match (u["role"].as_str().unwrap_or(""), action.as_str()) {
+            ("customer", "address" | "apply") => {
+                let area = text(&p, "area")?;
+                let phone = text(&p, "phone")?;
+                require(
+                    matches!(area, "Patia" | "Saheed Nagar" | "Chandrasekharpur")
+                        && phone.len() == 10
+                        && phone.bytes().all(|x| x.is_ascii_digit()),
+                    "Check area and phone.",
+                )?;
+                if action == "address" {
+                    let label = text(&p, "label")?;
+                    require(
+                        c.query_row(
+                            "SELECT count(*) FROM addresses WHERE uid=? AND label<>?",
+                            params![uid, label],
+                            |r| r.get::<_, i64>(0),
+                        )? < 10,
+                        "Limit of 10 addresses.",
+                    )?;
+                    c.execute("INSERT INTO addresses(uid,label,area,street,phone) VALUES(?,?,?,?,?) ON CONFLICT(uid,label) DO UPDATE SET area=excluded.area,street=excluded.street,phone=excluded.phone",params![uid,label,area,text(&p,"street")?,phone])?;
+                } else {
+                    let kind = text(&p, "kind")?;
+                    require(
+                        matches!(kind, "restaurant" | "rider")
+                            && !c
+                                .prepare("SELECT 1 FROM orders WHERE customer=?")?
+                                .exists([uid])?,
+                        "Use a new account for partner registration.",
+                    )?;
+                    c.execute(
+                        "INSERT INTO applications VALUES(?,?,?,?,?,?)",
+                        params![
+                            uid,
+                            kind,
+                            text(&p, "title")?,
+                            area,
+                            text(&p, "category")?,
+                            phone
+                        ],
+                    )?;
+                }
+            }
+            ("customer", "remove_address") => {
+                require(
+                    c.execute(
+                        "DELETE FROM addresses WHERE id=? AND uid=?",
+                        params![p["id"], uid],
+                    )? == 1,
+                    "Address unavailable.",
+                )?;
+            }
+            ("admin", "review_partner") => {
+                let id = number(&p, "id", 1, i64::MAX)?;
+                let a=rows(&c,"SELECT a.* FROM applications a JOIN users u ON a.uid=u.id WHERE a.uid=? AND u.active=1 AND u.role='customer'",[id])?.pop().ok_or(Error(400,"Application unavailable."))?;
+                let decision = text(&p, "decision")?;
+                require(
+                    matches!(decision, "approve" | "reject"),
+                    "Invalid decision.",
+                )?;
+                if decision == "approve" {
+                    let shop = if a["kind"] == "restaurant" {
+                        let photo = [
+                            "Biryani",
+                            "Burgers",
+                            "Pizza",
+                            "South Indian",
+                            "North Indian",
+                            "Momos",
+                            "Desserts",
+                            "Healthy",
+                            "Chinese",
+                        ]
+                        .iter()
+                        .position(|s| a["category"] == *s)
+                        .ok_or(Error(400, "Invalid category."))?;
+                        c.execute("INSERT INTO shops(name,area,category,photo,eta,approved) VALUES(?,?,?,?,30,1)",params![text(&a,"title")?,text(&a,"area")?,text(&a,"category")?,photo])?;
+                        Some(c.last_insert_rowid())
+                    } else {
+                        None
+                    };
+                    c.execute(
+                        "UPDATE users SET role=?,shop=? WHERE id=?",
+                        params![text(&a, "kind")?, shop, id],
+                    )?;
+                    c.execute("DELETE FROM sessions WHERE uid=?", [id])?;
+                }
+                c.execute("DELETE FROM applications WHERE uid=?", [id])?;
+            }
             ("customer", "order") => result = json!({"id":checkout(&c,&p,uid)?}),
             (_, "status") => transition(&c, &p, &u)?,
             ("customer", "rate") => {

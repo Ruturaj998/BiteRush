@@ -19,6 +19,7 @@ try {
     hasTouch: true,
   });
   page.setDefaultTimeout(6000);
+  await page.clock.setFixedTime(new Date());
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/*", async (route) => {

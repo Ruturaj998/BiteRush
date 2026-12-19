@@ -30,6 +30,16 @@ import "@fontsource/dm-sans/latin-600.css";
 import "@fontsource/dm-sans/latin-700.css";
 import "@fontsource/archivo-black/latin-400.css";
 import "./style.css";
+import {
+  useAlerts,
+  Addresses,
+  Apply,
+  Applications,
+  Analytics,
+  CodeLogin,
+  Pay,
+  Tracking,
+} from "./features";
 const categories = [
   "Biryani",
   "Burgers",
@@ -187,6 +197,7 @@ function App() {
       message("Offline. Retrying shortly.");
     }
   }
+  useAlerts(data, refresh, message);
   useEffect(() => {
     refresh();
     const t = setInterval(refresh, 5000);
@@ -208,6 +219,11 @@ function App() {
   useEffect(() => {
     if (!android) return;
     window.biteBack = () => {
+      const dialog = document.querySelector("dialog[open]");
+      if (dialog) {
+        dialog.querySelector(".close")?.click();
+        return true;
+      }
       if (panel) {
         pop("");
         return true;
@@ -324,6 +340,22 @@ function App() {
         >
           {register ? "Back to sign in" : "New here? Create an account"}
         </button>
+        {!register && data.features?.otp && (
+          <>
+            <button type="button" onClick={() => pop("otp")}>
+              Sign in with email code
+            </button>
+            <button type="button" onClick={() => pop("reset")}>
+              Forgot password?
+            </button>
+          </>
+        )}
+        {register && (
+          <small>
+            To become a partner, create a new account, then choose Become a
+            partner in Account.
+          </small>
+        )}
       </form>
     );
   }
@@ -614,6 +646,30 @@ function App() {
                   </p>
                 ) : (
                   <>
+                    {data.addresses?.length > 0 && (
+                      <label>
+                        Saved address
+                        <select
+                          defaultValue=""
+                          onChange={(e) => {
+                            const a = data.addresses.find(
+                              (x) => x.id === Number(e.target.value),
+                            );
+                            const f = e.target.form.elements;
+                            f.address.value = a?.street || "";
+                            f.phone.value = a?.phone || "";
+                            if (a) locate(a.area);
+                          }}
+                        >
+                          <option value="">Enter manually</option>
+                          {data.addresses.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.label} · {a.area}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
                     <label>
                       Delivery address · {area}
                       <input
@@ -637,6 +693,9 @@ function App() {
                       <select name="payment">
                         <option>Cash on delivery</option>
                         <option>Test payment</option>
+                        {data.features?.payment && (
+                          <option>Razorpay test</option>
+                        )}
                       </select>
                     </label>
                     <small>
@@ -750,7 +809,7 @@ function App() {
       </main>
       <footer>
         <Logo />
-        <p>Bhubaneswar · Local demo · Fictional restaurants</p>
+        <p>Bhubaneswar · Demo · Fictional restaurants</p>
         {offlineDemo ? (
           <a href="/">Go online for customer and staff login</a>
         ) : (
@@ -763,12 +822,44 @@ function App() {
         <Modal close={() => pop("")}>
           {panel === "bag" ? (
             cart()
+          ) : panel === "addresses" && user ? (
+            <Addresses
+              {...{ data, send, areas, area, busy }}
+              back={() => pop("account")}
+            />
+          ) : panel === "apply" && user ? (
+            <Apply
+              {...{ data, areas, categories, send, busy }}
+              back={() => pop("account")}
+            />
+          ) : panel === "otp" || panel === "reset" ? (
+            <CodeLogin
+              purpose={panel === "otp" ? "login" : "reset"}
+              {...{ send, busy, nav, pop }}
+            />
           ) : panel === "account" ? (
             <>
               <h2>{user?.name}</h2>
               <p>
                 {user?.email} · {role}
               </p>
+              <div className="account-links">
+                {role === "customer" && (
+                  <>
+                    <button onClick={() => pop("addresses")}>
+                      Saved addresses
+                    </button>
+                    <button onClick={() => pop("apply")}>
+                      Become a partner
+                    </button>
+                  </>
+                )}
+                {window.BiteAlerts && (
+                  <button onClick={() => window.BiteAlerts.toggle()}>
+                    Toggle order notifications
+                  </button>
+                )}
+              </div>
               <button
                 onClick={() =>
                   send("logout", {}, () => {
@@ -874,14 +965,15 @@ function Orders({ data, send, busy, message }) {
             <p>{o.events.map((e) => e.status).join(" → ")}</p>
             {o.driver && <p>Rider · {o.driver}</p>}
             {o.lat != null && (
-              <a
-                href={"https://maps.google.com/?q=" + o.lat + "," + o.lng}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Last rider location ·{" "}
-                {new Date(o.updated * 1000).toLocaleTimeString()}
-              </a>
+              <Tracking
+                key={o.id}
+                o={o}
+                api={api}
+                enabled={data.features?.maps}
+              />
+            )}
+            {role === "customer" && o.status === "Awaiting payment" && (
+              <Pay {...{ o, send, busy }} />
             )}
             {role === "rider" && o.address && !terminal.includes(o.status) && (
               <a
@@ -1004,7 +1096,7 @@ function Partner({ data, send, busy, message, notice }) {
           ...(mine
             ? ["Menu"]
             : role === "admin"
-              ? ["Restaurants", "Users"]
+              ? ["Analytics", "Applications", "Restaurants", "Users"]
               : []),
         ].map((x) => (
           <button
@@ -1017,6 +1109,10 @@ function Partner({ data, send, busy, message, notice }) {
         ))}
       </div>
       {tab === "Orders" && <Orders {...{ data, send, busy, message }} />}
+      {tab === "Analytics" && role === "admin" && <Analytics orders={orders} />}
+      {tab === "Applications" && role === "admin" && (
+        <Applications {...{ data, send, busy }} />
+      )}
       {tab === "Restaurants" && (
         <>
           <form
