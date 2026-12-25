@@ -1,3 +1,4 @@
+import { Thread, Operations } from "./upgrade";
 import React, { useState as use, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -160,6 +161,15 @@ function requestKey() {
   ).join("");
 }
 function App() {
+  const [dark, toggle] = stored("br-night", false);
+  useEffect(() => {
+    document.body.classList.toggle("night", dark);
+  }, [dark]);
+  const [budget, limit] = use(""),
+    [rated, rateOnly] = use(false),
+    [veg, vegOnly] = use(false);
+  const matches = (m) =>
+    (!veg || m.veg) && (!budget || m.price <= Number(budget));
   const [data, set] = use(null),
     [screen, go] = use("home"),
     [panel, pop] = use(""),
@@ -271,6 +281,27 @@ function App() {
     pop("");
     window.scrollTo(0, 0);
   }
+  function repeat(o) {
+    if (!shop(o.shop)?.opened)
+      return message("Restaurant closed or unavailable.");
+    const bagNext = {};
+    for (const line of o.items) {
+      const dish = menu.find(
+        (m) => m.shop === o.shop && m.id === line.id && m.name === line.name,
+      );
+      if (!dish || dish.available === 0)
+        return message(
+          line.name + " is unavailable. Choose from the current menu.",
+        );
+      bagNext[dish.id] = line.qty;
+    }
+    if (lines.length && !confirm("Replace your current bag?")) return;
+    key.current = null;
+    apply("");
+    update(bagNext);
+    pop("bag");
+    message("Review current prices before checkout.");
+  }
   function adjust(item, delta) {
     let b = Object.fromEntries(lines.map((m) => [m.id, m.qty]));
     if (lines.length && lines[0].shop !== item.shop) {
@@ -361,7 +392,9 @@ function App() {
   }
   const visible = shops
     .filter((s) => {
-      const dishes = menu.filter((m) => m.shop === s.id);
+      const dishes = menu.filter((m) => m.shop === s.id && matches(m));
+      if (((budget || veg) && !dishes.length) || (rated && s.stars < 4))
+        return false;
       return (
         (!cat || s.category === cat) &&
         (!query ||
@@ -371,7 +404,7 @@ function App() {
             .includes(query.toLowerCase().trim())) &&
         (!filter ||
           (filter === "Veg only"
-            ? dishes.length && dishes.every((m) => m.veg)
+            ? menu.filter((m) => m.shop === s.id).every((m) => m.veg)
             : filter === "Under 25 min"
               ? s.eta < 25
               : filter === "Saved"
@@ -465,6 +498,39 @@ function App() {
               </select>
             </label>
           </div>
+          <div className="advanced">
+            <select
+              aria-label="Dish budget"
+              value={budget}
+              onChange={(e) => limit(e.target.value)}
+            >
+              <option value="">Any price</option>
+              {[100, 150, 250, 400].map((v) => (
+                <option key={v} value={v}>
+                  Up to ₹{v}
+                </option>
+              ))}
+            </select>
+            <button aria-pressed={rated} onClick={() => rateOnly(!rated)}>
+              4★ & above
+            </button>
+            <button aria-pressed={veg} onClick={() => vegOnly(!veg)}>
+              Veg dishes
+            </button>
+            {(budget || rated || veg || filter || cat) && (
+              <button
+                onClick={() => {
+                  limit("");
+                  rateOnly(false);
+                  vegOnly(false);
+                  refine("");
+                  choose("");
+                }}
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
           <div className="actions filters">
             {["", "Veg only", "Under 25 min", "Open now", "Saved"].map((f) => (
               <button
@@ -554,8 +620,18 @@ function App() {
           </div>
         </section>
         <h2>Menu</h2>
+        {(budget || veg) && (
+          <button
+            onClick={() => {
+              limit("");
+              vegOnly(false);
+            }}
+          >
+            Show full menu
+          </button>
+        )}
         {menu
-          .filter((m) => m.shop === s.id)
+          .filter((m) => m.shop === s.id && matches(m))
           .map((m) => (
             <div key={m.id} className="dish">
               <Photo id={m.photo} />
@@ -801,13 +877,16 @@ function App() {
                 Simulated delivery takes one minute. Orders stay on this phone.
               </p>
             )}
-            <Orders {...{ data, send, busy, message }} />
+            <Orders repeat={repeat} {...{ data, send, busy, message }} />
           </>
         ) : (
           restaurant(shop(screen))
         )}
       </main>
       <footer>
+        <button onClick={() => toggle(!dark)}>
+          {dark ? "Light mode" : "Dark mode"}
+        </button>
         <Logo />
         <p>Bhubaneswar · Demo · Fictional restaurants</p>
         {offlineDemo ? (
@@ -919,7 +998,7 @@ function Location({ o, message }) {
     </button>
   );
 }
-function Orders({ data, send, busy, message }) {
+function Orders({ repeat, data, send, busy, message }) {
   if (!data.user) return null;
   const role = data.user.role;
   return (
@@ -942,7 +1021,7 @@ function Orders({ data, send, busy, message }) {
           },
         };
         return (
-          <section className="panel" key={o.id}>
+          <section id={"order-" + o.id} className="panel" key={o.id}>
             <div className="row">
               <h3>
                 #{o.id} · {o.restaurant}
@@ -962,7 +1041,41 @@ function Orders({ data, send, busy, message }) {
             <b>
               {o.payment} · {rupees(o.subtotal - o.discount + o.fee)}
             </b>
+            {["Cancelled", "Declined"].includes(o.status) && (
+              <p>
+                {["Test payment", "Razorpay test · paid"].includes(o.payment)
+                  ? "Simulated refund · " +
+                    rupees(o.subtotal - o.discount + o.fee) +
+                    " · no funds moved"
+                  : "Closed · no payment due"}
+              </p>
+            )}
+            {o.status === "Delivered" && role !== "customer" && (
+              <details className="thread">
+                <summary>Demo payout breakdown</summary>
+                {role !== "rider" && (
+                  <p>Restaurant · {rupees(o.subtotal - cash(o))}</p>
+                )}
+                {role !== "restaurant" && <p>Rider · {rupees(o.fee)}</p>}
+                {role === "admin" && (
+                  <p>
+                    Platform after discount · {rupees(cash(o) - o.discount)}
+                  </p>
+                )}
+                <small>Simulated amounts. No bank transfer.</small>
+              </details>
+            )}
             <p>{o.events.map((e) => e.status).join(" → ")}</p>
+            {repeat && terminal.includes(o.status) && (
+              <button
+                className="outline"
+                disabled={busy}
+                onClick={() => repeat(o)}
+              >
+                Order again
+              </button>
+            )}
+            {o.messages && <Thread {...{ o, role, send, busy }} />}
             {o.driver && <p>Rider · {o.driver}</p>}
             {o.lat != null && (
               <Tracking
@@ -999,9 +1112,23 @@ function Orders({ data, send, busy, message }) {
                   onClick={() => {
                     if (
                       !["Cancelled", "Declined", "Delivered"].includes(next) ||
-                      confirm(label + "?")
-                    )
-                      send("status", { id: o.id, next });
+                      confirm(
+                        next === "Cancelled"
+                          ? "Cancel order #" +
+                              o.id +
+                              "? This cannot be undone. Any prepaid amount is simulated."
+                          : label + "?",
+                      )
+                    ) {
+                      const code =
+                        next === "Delivered" && o.messages
+                          ? prompt(
+                              "Enter the customer's six-digit delivery code",
+                            )
+                          : undefined;
+                      if (code !== null)
+                        send("status", { id: o.id, next, code });
+                    }
                   }}
                 >
                   {label}
@@ -1078,6 +1205,18 @@ function Partner({ data, send, busy, message, notice }) {
           </button>
         )}
       </div>
+      {role === "admin" && tab === "Orders" && <Operations orders={orders} />}
+      {role === "rider" && data.dispatch !== undefined && (
+        <button
+          disabled={busy}
+          className="outline"
+          onClick={() => send("dispatch", { enabled: !data.dispatch })}
+        >
+          {data.dispatch
+            ? "Pause auto-assignment"
+            : "Auto-accept next delivery (15 min)"}
+        </button>
+      )}
       <div className="stats">
         {[
           ["Active", orders.filter((o) => !terminal.includes(o.status)).length],

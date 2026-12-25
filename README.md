@@ -1,4 +1,6 @@
 # BiteRush
+[Try the 1.3 multi-role demo](demo/README.md) · Local test build. The published Android download below is the previous release.
+
 
 Local multi-restaurant delivery demo for Bhubaneswar. React and Vite build the storefront. A Rust Axum service serves the production bundle and JSON API on one origin. SQLite stores the fictional catalogue, accounts, sessions, orders, ratings and status history. [Editable Figma flows](https://www.figma.com/design/pZp9SQsNKn1RvqkbKTsa7x/BiteRush).
 

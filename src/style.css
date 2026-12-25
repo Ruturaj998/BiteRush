@@ -3,7 +3,7 @@
 }
 body {
   margin: 0;
-  background: #fffdf9;
+  background: var(--surface1, #fffdf9);
   color: #241d19;
   font:
     16px/1.45 "DM Sans",
@@ -80,7 +80,7 @@ svg {
   flex-shrink: 0;
 }
 header {
-  background: white;
+  background: var(--surface0, white);
   border-bottom: 1px solid var(--line);
 }
 .bar,
@@ -146,7 +146,7 @@ footer,
   margin: auto;
   max-width: 450px;
   border: 1px solid var(--line);
-  background: #faf8f5;
+  background: var(--surface2, #faf8f5);
   border-radius: 14px;
   padding-left: 16px;
   color: var(--muted);
@@ -176,7 +176,7 @@ footer,
 .outline,
 .counter {
   border: 1px solid #e3a594;
-  background: white;
+  background: var(--surface0, white);
   color: var(--accent);
 }
 main {
@@ -197,7 +197,7 @@ main {
   overflow: hidden;
   position: relative;
   aspect-ratio: 1;
-  background: #ebdfd4;
+  background: var(--surface6, #ebdfd4);
   flex-shrink: 0;
 }
 .photo img {
@@ -248,7 +248,7 @@ main {
 }
 .hero button {
   margin-top: 22px;
-  background: white;
+  background: var(--surface0, white);
   color: var(--accent);
   gap: 18px;
 }
@@ -260,7 +260,7 @@ footer {
 .heart,
 .close {
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface0, white);
   border-radius: 50%;
   width: 40px;
   height: 40px;
@@ -303,11 +303,11 @@ footer {
   border-radius: 24px;
   padding: 9px 17px;
   font-size: 14px;
-  background: white;
+  background: var(--surface0, white);
   border: 1px solid var(--line);
 }
 .filters .active {
-  background: #241d19;
+  background: var(--surface7, #241d19);
   color: white;
 }
 .grid,
@@ -346,7 +346,7 @@ footer {
 .eta {
   right: auto;
   left: 14px;
-  background: #fffdf9;
+  background: var(--surface1, #fffdf9);
   padding: 6px 10px;
   font-size: 13px;
   border-radius: 10px;
@@ -409,7 +409,7 @@ footer {
 dialog,
 .stats section {
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface0, white);
   border-radius: 22px;
   padding: 25px;
 }
@@ -428,7 +428,7 @@ dialog[open] {
   margin: 26px 0;
 }
 .stats section {
-  background: #fff3e7;
+  background: var(--surface5, #fff3e7);
 }
 .panel .row {
   flex-wrap: wrap;
@@ -463,7 +463,7 @@ input,
 select {
   width: 100%;
   border-radius: 10px;
-  background: white;
+  background: var(--surface0, white);
   border: 1px solid #ded7d0;
   padding: 13px;
   font-weight: 400;
@@ -482,7 +482,7 @@ input[type="checkbox"] {
   bottom: 20px;
   transform: translateX(-50%);
   padding: 14px 23px;
-  background: #241d19;
+  background: var(--surface7, #241d19);
   color: white;
   border-radius: 16px;
   z-index: 4;
@@ -666,7 +666,7 @@ dialog [role="alert"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #fcece1;
+  background: var(--surface4, #fcece1);
   color: #66270f;
   font-size: 13px;
   padding: 0 16px;
@@ -694,7 +694,7 @@ dialog [role="alert"] {
   font-size: 14px;
 }
 .barline > div {
-  background: #f4ece3;
+  background: var(--surface3, #f4ece3);
   border-radius: 9px;
   height: 16px;
 }
@@ -706,4 +706,61 @@ dialog [role="alert"] {
 }
 .panel img {
   border-radius: 14px;
+}
+
+.advanced {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  align-items: center;
+}
+.advanced > * {
+  width: auto;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.advanced [aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.thread {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.thread summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.orders section {
+  scroll-margin-top: 150px;
+}
+body.night {
+  --surface0: #272322;
+  --surface1: #181615;
+  --surface2: #211e1c;
+  --surface3: #362e2b;
+  --surface4: #442b21;
+  --surface5: #40291f;
+  --surface6: #50423a;
+  --surface7: #eee3d7;
+  color-scheme: dark;
+  color: #fff2e8;
+  --muted: #cfbfb4;
+  --line: #594d45;
+  --accent: #e1522b;
+}
+.night :is(input, select, textarea, dialog) {
+  color: #fff2e8;
+  background: #272322;
+}
+.night :is(.status, .outline, .logo, a) {
+  color: #ffad87;
+}
+.night .filters .active {
+  color: #171311;
+}
+.night .toast {
+  color: #171311;
 }

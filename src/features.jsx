@@ -324,10 +324,36 @@ export function Analytics({ orders }) {
 
 export function Pay({ o, send, busy }) {
   const [url, set] = useState("");
+  const leftForPayment = useRef(false);
+  useEffect(() => {
+    function verifyOnReturn() {
+      if (
+        document.visibilityState === "visible" &&
+        leftForPayment.current &&
+        !busy
+      ) {
+        leftForPayment.current = false;
+        send("verify_payment", { id: o.id });
+      }
+    }
+    document.addEventListener("visibilitychange", verifyOnReturn);
+    window.addEventListener("focus", verifyOnReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", verifyOnReturn);
+      window.removeEventListener("focus", verifyOnReturn);
+    };
+  }, [busy, send, o.id]);
   return (
     <div className="buttons filters">
       {url ? (
-        <a href={url}>Open Razorpay ↗</a>
+        <a
+          href={url}
+          onClick={() => {
+            leftForPayment.current = true;
+          }}
+        >
+          Open Razorpay ↗
+        </a>
       ) : (
         <button
           className="primary"
@@ -381,6 +407,24 @@ export function Tracking({ o, api, enabled }) {
       >
         Track on Google Maps ↗
       </a>
+      {o.address && (
+        <p>
+          <a
+            href={
+              "https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=" +
+              o.lat +
+              "," +
+              o.lng +
+              "&destination=" +
+              encodeURIComponent(o.address + ", Bhubaneswar, India")
+            }
+            target="_blank"
+            rel="noreferrer"
+          >
+            Check road route & ETA in Maps ↗
+          </a>
+        </p>
+      )}
       <p>Last GPS update · {new Date(o.updated * 1000).toLocaleTimeString()}</p>
     </section>
   );
