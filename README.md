@@ -92,12 +92,19 @@ The online APK uses the Supabase project BiteRush (Mumbai). The Edge Function ha
 
 Choose **Offline demo** to try the packaged catalogue without internet. The last 30 simulated orders stay on the device and do not sync. Choose **Go online** to reconnect.
 
+### Android 1.3 preview
+
+Run `npm run android:preview` with the SDK below to build `BiteRush-Preview.apk`. This installs as `in.biterush.preview` alongside v1.2. Keep the generated preview keystore and password private for compatible preview upgrades. Run `node android/test.mjs --preview` to exercise the bundled offline assets. On Linux set CHROME to the Chromium executable.
+
+The online demo supports order chat, support, voluntary dispatch and handoff codes with the delivery migration. A code is generated when a v1.3 order is picked up by a v1.3 rider. Older orders and older riders retain the original completion flow. This compatibility check is for demonstrations only. The two client capabilities are self-reported. Use fictional information.
+
 ### Build on Windows
 
 Use Node 24+, JDK 17, Android SDK Platform 35, Build Tools 35.0.0 and platform-tools. Set JAVA_HOME and ANDROID_HOME to their respective installation roots, or use the project-local SDK under .local-android. For a different Build Tools folder set BITE_BUILD_TOOLS to its absolute path.
 
 ```powershell
 npm.cmd ci
+# Restore the original demo.p12 and demo.pass in .local-android first.
 npm.cmd run android
 node android/test.mjs
 ```

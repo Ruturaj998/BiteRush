@@ -7,7 +7,8 @@
     "start": "docker compose up",
     "test": "npm run build && node tests/run.mjs",
     "android": "node android/build.mjs",
-    "demo": "npm run build && node demo/server.mjs"
+    "demo": "npm run build && node demo/server.mjs",
+    "android:preview": "node android/build.mjs --preview"
   },
   "dependencies": {
     "@fontsource/archivo-black": "^5",

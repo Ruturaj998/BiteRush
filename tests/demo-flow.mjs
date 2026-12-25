@@ -12,7 +12,7 @@ async function go(role, action = "state", p) {
 let { menu } = await go("Customer");
 let item = menu.find((x) => x.shop === 1);
 let { id } = await go("Customer", "order", {
-  key: crypto.randomUUID(),
+  key: "v13-" + crypto.randomUUID(),
   shop: 1,
   items: [{ id: item.id, qty: 1 }],
   address: "Demo, Patia",
@@ -24,8 +24,9 @@ await go("Shop 1", "status", { id, next: "Preparing" });
 await go("Rider", "dispatch", { enabled: true });
 await go("Shop 1", "status", { id, next: "Ready" });
 await go("Rider", "note", { id, kind: "chat", body: "At the gate" });
-await go("Rider", "status", { id, next: "Picked up" });
+await go("Rider", "status", { id, next: "Picked up", handoff: true });
 const order = (await go("Customer")).orders[0];
+assert.match(order.handoff, /^\d{6}$/);
 assert.equal(order.messages[0].body, "At the gate");
 await go("Rider", "status", { id, next: "Delivered", code: order.handoff });
 assert.equal((await go("Admin")).orders[0].status, "Delivered");

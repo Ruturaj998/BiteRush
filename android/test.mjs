@@ -3,15 +3,32 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
+const apk = process.argv.includes("--preview")
+  ? "BiteRush-Preview.apk"
+  : "BiteRush.apk";
+const win = process.platform === "win32";
 const tmp = mkdtempSync(".local-android/test-");
-const entries = execFileSync("tar.exe", ["-tf", "BiteRush.apk"], {
-  encoding: "utf8",
-})
+const entries = execFileSync(
+  win ? "tar.exe" : "unzip",
+  win ? ["-tf", apk] : ["-Z1", apk],
+  {
+    encoding: "utf8",
+  },
+)
   .split(/\r?\n/)
   .filter((s) => s.startsWith("assets/"));
 assert.ok(entries.every((s) => /^assets\/[\w.-]+$/.test(s)));
-execFileSync("tar.exe", ["-xf", "BiteRush.apk", "-C", tmp, ...entries]);
-const browser = await chromium.launch({ channel: "chrome" });
+execFileSync(
+  win ? "tar.exe" : "unzip",
+  win
+    ? ["-xf", apk, "-C", tmp, ...entries]
+    : ["-q", apk, ...entries, "-d", tmp],
+);
+const browser = await chromium.launch(
+  process.env.CHROME
+    ? { executablePath: process.env.CHROME }
+    : { channel: "chrome" },
+);
 try {
   const page = await browser.newPage({
     viewport: { width: 360, height: 800 },

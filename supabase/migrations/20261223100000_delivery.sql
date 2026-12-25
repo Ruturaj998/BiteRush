@@ -29,6 +29,7 @@ begin
    end if;
    return result||jsonb_build_object('orders',array(
      select x||jsonb_build_object(
+       'needsCode',exists(select from handoff where oid=o.id and o.rider=me.id),
        'handoff',(select pin from handoff where oid=o.id and me.id=o.customer and o.status='Picked up'),
        'messages',array(select jsonb_build_object('id',n.id,'role',n.role,'kind',n.kind,'body',n.body)
          from notes n where n.oid=o.id and (
@@ -56,7 +57,7 @@ begin
    insert into notes(oid,kind,role,body) values(target,category,me.role,msg);
    return '{"ok":true}';
  end if;
- if p->>'next'='Delivered' then
+ if p->>'next'='Delivered' and exists(select from handoff where oid=target) then
    if ord.rider is distinct from me.id or ord.status<>'Picked up' then return '{"error":"Not assigned."}'; end if;
    select * into h from handoff where oid=target for update;
    if not found or h.locked_until>now() then return '{"error":"Try again in five minutes."}'; end if;
@@ -79,7 +80,7 @@ begin
      delete from available where uid=driver_id;
    end if;
  elsif p->>'next'='Assigned' then delete from available where uid=me.id;
- elsif p->>'next'='Picked up' then
+ elsif p->>'next'='Picked up' and ord.request_id like 'v13-%' and p->>'handoff'='true' then
    insert into handoff(oid,pin) values(target,lpad(((('x'||encode(gen_random_bytes(4),'hex'))::bit(32)::bigint)%1000000)::text,6,'0'));
  elsif p->>'next'='Delivered' then delete from handoff where oid=target;
  end if;
@@ -87,4 +88,3 @@ begin
 end $$;
 revoke all on function public.bite_mobile(text,jsonb,text,text) from public,anon,authenticated;
 grant execute on function public.bite_mobile(text,jsonb,text,text) to service_role;
-insert into bite.handoff(oid,pin) select id,lpad(((('x'||encode(extensions.gen_random_bytes(4),'hex'))::bit(32)::bigint)%1000000)::text,6,'0') from bite.orders where status='Picked up';

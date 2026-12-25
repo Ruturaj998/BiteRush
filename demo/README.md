@@ -22,4 +22,4 @@ The separate Rust/SQLite server and Android offline catalogue do not implement t
 
 ## Android staging
 
-The manifest uses version code 4. The compatible signing key is external. Test on a separate staging project and coordinate the mobile rollout before applying the delivery migration. Older clients cannot submit a handoff code. Keep the previous database snapshot and app build together for rollback. The migration adds chat and support storage with no scheduled deletion. Set a retention period and review access before any use outside the demo.
+The manifest uses version code 4. The compatible signing key is external. Test on a separate staging project and coordinate the mobile rollout before applying the delivery migration. Orders from older clients or pickups by older riders keep the legacy completion flow. Keep the previous database snapshot and app build together for rollback. The migration adds chat and support storage with no scheduled deletion. Set a retention period and review access before any use outside the demo.

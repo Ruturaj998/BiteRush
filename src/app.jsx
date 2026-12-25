@@ -704,7 +704,10 @@ function App() {
                       shop: lines[0].shop,
                       total,
                       coupon: discount ? coupon : "",
-                      key: (key.current ??= requestKey()),
+                      key: (key.current ??=
+                        android || data.demo13
+                          ? "v13-" + requestKey()
+                          : requestKey()),
                     },
                     () => {
                       update({});
@@ -1121,13 +1124,18 @@ function Orders({ repeat, data, send, busy, message }) {
                       )
                     ) {
                       const code =
-                        next === "Delivered" && o.messages
+                        next === "Delivered" && o.needsCode
                           ? prompt(
                               "Enter the customer's six-digit delivery code",
                             )
                           : undefined;
                       if (code !== null)
-                        send("status", { id: o.id, next, code });
+                        send("status", {
+                          id: o.id,
+                          next,
+                          code,
+                          handoff: next === "Picked up",
+                        });
                     }
                   }}
                 >

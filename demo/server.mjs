@@ -68,6 +68,7 @@ createServer(async (req, res) => {
         ])
       ).rows[0].r;
       delete data.channel;
+      if (action === "state") data.demo13 = true;
       if (data.error) res.writeHead(400);
       return res.end(JSON.stringify(data));
     }

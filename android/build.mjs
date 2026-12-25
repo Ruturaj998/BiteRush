@@ -8,12 +8,22 @@ import {
   mkdtempSync,
 } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { resolve, join } from "node:path";
+import { resolve, join, delimiter } from "node:path";
 import { build } from "vite";
 import { randomBytes } from "node:crypto";
 
 const local = resolve(".local-android");
 mkdirSync(local, { recursive: true });
+const preview = process.argv.includes("--preview");
+const windows = process.platform === "win32";
+const suffix = windows ? ".exe" : "";
+const keyName = preview ? "preview" : "demo";
+const key = join(local, keyName + ".p12"),
+  pass = join(local, keyName + ".pass");
+if (!preview && (!existsSync(key) || !existsSync(pass)))
+  throw Error(
+    "Restore the original signing files, or use npm run android:preview for a separate test install.",
+  );
 const sdk = process.env.ANDROID_HOME || local;
 const java =
   process.env.JAVA_HOME ||
@@ -27,8 +37,17 @@ const platform = existsSync(join(local, "android-35/android.jar"))
   ? join(local, "android-35/android.jar")
   : join(sdk, "platforms/android-35/android.jar");
 const run = (exe, ...args) => execFileSync(exe, args, { stdio: "inherit" });
-const j = (cmd, ...args) => run(join(java, "bin", cmd + ".exe"), ...args);
-const tool = (cmd, ...args) => run(join(bt, cmd + ".exe"), ...args);
+const j = (cmd, ...args) => {
+  const exe = join(java, "bin", cmd + suffix);
+  if (existsSync(exe)) return run(exe, ...args);
+  const modules = {
+    javac: "jdk.compiler/com.sun.tools.javac.Main",
+    jar: "jdk.jartool/sun.tools.jar.Main",
+  };
+  if (modules[cmd]) return run("java", "-m", modules[cmd], ...args);
+  return run(cmd, ...args);
+};
+const tool = (cmd, ...args) => run(join(bt, cmd + suffix), ...args);
 const work = mkdtempSync(join(local, "build-"));
 const assets = join(work, "www");
 const classes = join(work, "classes");
@@ -51,6 +70,23 @@ writeFileSync(
   }),
 );
 db.close();
+const manifest = join(work, "AndroidManifest.xml");
+const source = readFileSync("android/AndroidManifest.xml", "utf8");
+writeFileSync(
+  manifest,
+  preview
+    ? source
+        .replace(
+          'package="in.biterush.mobile"',
+          'package="in.biterush.preview"',
+        )
+        .replace(
+          'android:name=".MainActivity"',
+          'android:name="in.biterush.mobile.MainActivity"',
+        )
+        .replace('android:label="BiteRush"', 'android:label="BiteRush Preview"')
+    : source,
+);
 const resources = join(work, "resources.zip");
 const raw = join(work, "unsigned.apk");
 const aligned = join(work, "aligned.apk");
@@ -61,7 +97,7 @@ tool(
   "-I",
   platform,
   "--manifest",
-  "android/AndroidManifest.xml",
+  manifest,
   "-A",
   assets,
   "-o",
@@ -77,7 +113,7 @@ j(
   "-target",
   "8",
   "-bootclasspath",
-  join(bt, "core-lambda-stubs.jar") + ";" + platform,
+  join(bt, "core-lambda-stubs.jar") + delimiter + platform,
   "-d",
   classes,
   "android/src/MainActivity.java",
@@ -99,10 +135,9 @@ j(
 );
 j("jar", "uf", raw, "-C", work, "classes.dex");
 tool("zipalign", "-f", "-p", "4", raw, aligned);
-const key = join(local, "demo.p12"),
-  pass = join(local, "demo.pass");
-if (!existsSync(key)) {
-  writeFileSync(pass, randomBytes(32).toString("hex"));
+
+if (preview && !existsSync(key) && !existsSync(pass)) {
+  writeFileSync(pass, randomBytes(32).toString("hex"), { mode: 0o600 });
   j(
     "keytool",
     "-genkeypair",
@@ -122,7 +157,7 @@ if (!existsSync(key)) {
     pass,
   );
 }
-const apk = resolve("BiteRush.apk");
+const apk = resolve(preview ? "BiteRush-Preview.apk" : "BiteRush.apk");
 const signer = (...args) =>
   j("java", "-jar", join(bt, "lib/apksigner.jar"), ...args);
 signer("sign", "--ks", key, "--ks-pass", "file:" + pass, "--out", apk, aligned);
